@@ -27,6 +27,12 @@ class _EmergencyAlertState extends State<EmergencyAlert> {
   /// User turned alarm off manually — do not auto-restart if danger returns.
   bool _userSilencedAlarm = false;
 
+  /// What raised the alarm on the device: RULE, ML, BOTH or NONE.
+  /// Null for records from firmware without these fields.
+  String? _trigger;
+  /// On-device model's LPG likelihood, 0..1. Null when no model is running.
+  double? _lpgProb;
+
   @override
   void initState() {
     super.initState();
@@ -57,6 +63,16 @@ class _EmergencyAlertState extends State<EmergencyAlert> {
             pct >= 100.0 || statusField.toUpperCase() == 'LEAKAGE';
 
         if (!mounted) return;
+
+        final trigger = latest['Trigger']?.toString().toUpperCase();
+        final prob = latest['LpgProb'];
+        final lpgProb = prob is num ? prob.toDouble().clamp(0.0, 1.0) : null;
+        if (trigger != _trigger || lpgProb != _lpgProb) {
+          setState(() {
+            _trigger = trigger;
+            _lpgProb = lpgProb;
+          });
+        }
 
         if (!dangerous) {
           _onReadingsNoLongerDangerous(pct, statusField);
@@ -248,6 +264,7 @@ class _EmergencyAlertState extends State<EmergencyAlert> {
                     fontSize: 16,
                   ),
                 ),
+                if (!_readingsSafe) ..._buildDetectionCard(),
                 const SizedBox(height: 30),
                 Container(
                   width: double.infinity,
@@ -354,6 +371,130 @@ class _EmergencyAlertState extends State<EmergencyAlert> {
         ),
       ),
     );
+  }
+
+  /// Explains which detector raised the alarm. Shown only when the device runs
+  /// the on-device model (LpgProb present). It never downgrades the alarm:
+  /// the safety instructions below stay the same in every case.
+  List<Widget> _buildDetectionCard() {
+    final prob = _lpgProb;
+    final trigger = _trigger;
+    if (prob == null || trigger == null) return const [];
+
+    final pct = (prob * 100).round();
+    final String title;
+    final String body;
+    final Color accent;
+    final IconData icon;
+    switch (trigger) {
+      case 'BOTH':
+        title = 'LPG pattern confirmed';
+        body = 'The sensor limit was exceeded and the AI model recognises '
+            'an LPG leak pattern.';
+        accent = const Color(0xFFE53935);
+        icon = Icons.verified;
+      case 'ML':
+        title = 'Early LPG warning';
+        body = 'Readings have not reached the alarm limit yet, but the AI '
+            'model recognises an LPG leak pattern. Act now.';
+        accent = const Color(0xFFFF7043);
+        icon = Icons.trending_up;
+      case 'RULE':
+        title = 'Possible non-LPG source';
+        body = 'The sensor limit was exceeded, but the pattern looks less '
+            'like LPG. It may be cooking smoke or a spray. Treat it as a '
+            'real leak until you have checked safely.';
+        accent = const Color(0xFFFDB913);
+        icon = Icons.help_outline;
+      default:
+        return const [];
+    }
+
+    return [
+      const SizedBox(height: 24),
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFF262626),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: accent.withOpacity(0.7), width: 1.5),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: accent, size: 26),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      color: accent,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              body,
+              style: TextStyle(
+                color: Colors.white.withOpacity(0.9),
+                fontSize: 15,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Text(
+                  'LPG likelihood',
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.7),
+                    fontSize: 14,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  '$pct%',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: prob,
+                minHeight: 8,
+                backgroundColor: Colors.white.withOpacity(0.12),
+                valueColor: AlwaysStoppedAnimation<Color>(accent),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Source: ${switch (trigger) {
+                'BOTH' => 'sensor limit + AI model',
+                'ML' => 'AI model',
+                _ => 'sensor limit',
+              }}',
+              style: TextStyle(
+                color: Colors.white.withOpacity(0.55),
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
   }
 
   Widget _buildInstruction({required IconData icon, required String text}) {
