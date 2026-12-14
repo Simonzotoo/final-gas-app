@@ -3,6 +3,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'dart:async';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../ai_prediction.dart';
 import '../theme_provider.dart';
 
 class ActivityLog extends StatefulWidget {
@@ -18,6 +19,8 @@ class ActivityLogEntry {
   final int gas2;
   final String status;
   final DateTime dateTime;
+  /// On-device AI result for this reading, when the detector runs a model.
+  final AiPrediction? ai;
 
   ActivityLogEntry({
     required this.key,
@@ -25,6 +28,7 @@ class ActivityLogEntry {
     required this.gas2,
     required this.status,
     required this.dateTime,
+    this.ai,
   });
 
   static ActivityLogEntry? fromMap(String key, Map<dynamic, dynamic> data) {
@@ -56,6 +60,7 @@ class ActivityLogEntry {
       gas2: data['Gas2'] ?? 0,
       status: data['Status'] ?? 'UNKNOWN',
       dateTime: parsedDateTime,
+      ai: AiPrediction.fromRecord(data),
     );
   }
 }
@@ -265,6 +270,7 @@ class _ActivityLogState extends State<ActivityLog> {
     required String title,
     required String subtitle,
     required String time,
+    Widget? extra,
   }) {
     final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
 
@@ -313,6 +319,10 @@ class _ActivityLogState extends State<ActivityLog> {
                     fontSize: 14,
                   ),
                 ),
+                if (extra != null) ...[
+                  const SizedBox(height: 8),
+                  extra,
+                ],
               ],
             ),
           ),
@@ -531,6 +541,7 @@ class _ActivityLogState extends State<ActivityLog> {
       title: title,
       subtitle: subtitle,
       time: timeString,
+      extra: entry.ai == null ? null : AiChip(entry.ai!),
     );
   }
 }

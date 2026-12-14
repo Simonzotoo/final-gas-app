@@ -287,7 +287,7 @@ def main():
                     help="raw-count rise above baseline that counts as an event (default 30)")
     ap.add_argument("--target-recall", type=float, default=0.95,
                     help="window-level LPG recall to keep (event-level is reported separately)")
-    ap.add_argument("--g1-threshold", type=float, default=150,
+    ap.add_argument("--g1-threshold", type=float, default=300,
                     help="firmware MQ-6 threshold, for the rule comparison")
     ap.add_argument("--g2-threshold", type=float, default=2750,
                     help="firmware MQ-2 threshold, for the rule comparison")

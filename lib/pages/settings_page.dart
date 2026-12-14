@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../theme_provider.dart';
+import 'emergency_settings_section.dart';
+import 'ai_preview_page.dart';
 
 class SettingsAlerts extends StatefulWidget {
   const SettingsAlerts({super.key});
@@ -80,6 +83,7 @@ class _SettingsAlertsState extends State<SettingsAlerts> {
               setState(() {
                 _inAppNotifications = val;
               });
+              _saveSettings();
             },
           ),
 
@@ -95,6 +99,7 @@ class _SettingsAlertsState extends State<SettingsAlerts> {
               setState(() {
                 _pushNotifications = val;
               });
+              _saveSettings();
             },
           ),
 
@@ -110,11 +115,32 @@ class _SettingsAlertsState extends State<SettingsAlerts> {
               setState(() {
                 _loudSoundAlarm = val;
               });
+              _saveSettings();
             },
           ),
           
 
           
+          const SizedBox(height: 40),
+
+          // Emergency Section: detector location, local fire station, contact
+          const EmergencySettingsSection(),
+
+          if (kDebugMode) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.science, color: themeProvider.accentColor),
+              title: Text('Preview AI alert cards (debug only)',
+                  style: TextStyle(color: themeProvider.textPrimaryColor)),
+              trailing: Icon(Icons.chevron_right, color: themeProvider.textSecondaryColor),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AiPreviewPage()),
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+
           // Appearance Section
           Text(
             'Appearance',

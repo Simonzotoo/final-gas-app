@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'background_service.dart';
 import 'firebase_options.dart';
 import 'notification_service.dart';
+import 'pages/ai_preview_page.dart';
 import 'pages/pagesExt.dart';
 import 'push_messaging_service.dart';
 import 'theme_provider.dart';
@@ -53,7 +55,13 @@ class MyApp extends StatelessWidget {
           title: 'Gas Eye App',
           debugShowCheckedModeBanner: false,
           theme: themeProvider.currentTheme,
-          home: const SplashScreen(),
+          home: !kDebugMode
+              ? const SplashScreen()
+              : switch (const String.fromEnvironment('AI_PREVIEW')) {
+                  'cycle' => const AiPreviewCycle(),
+                  'dashboard' => const AiDashboardCycle(),
+                  _ => const SplashScreen(),
+                },
       
         );
       },

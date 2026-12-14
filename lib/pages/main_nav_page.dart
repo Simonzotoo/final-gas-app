@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
+import '../ai_prediction.dart';
 import '../notification_service.dart';
 import 'AlertScreen.dart';
 import 'pagesExt.dart';
@@ -19,6 +20,7 @@ class _MainScreenState extends State<MainScreen> {
   bool _isConnected = false;
   bool _isConnecting = false;
   String _safetyStatus = 'All Safe';
+  AiPrediction? _ai;
   StreamSubscription<DatabaseEvent>? _gasLevelSubscription;
   double _previousLpgLevel = 75.0;
   String _previousSafetyStatus = 'All Safe';
@@ -36,6 +38,7 @@ class _MainScreenState extends State<MainScreen> {
       isConnected: _isConnected,
       isConnecting: _isConnecting,
       safetyStatus: _safetyStatus,
+      ai: _ai,
     ),
     const ActivityLog(),
     const SettingsAlerts(),
@@ -103,6 +106,7 @@ class _MainScreenState extends State<MainScreen> {
                 _previousSafetyStatus = _safetyStatus;
                 _lpgLevel = percentage;
                 _safetyStatus = safetyStatus;
+                _ai = AiPrediction.fromRecord(latestEntry);
                 _isConnected = true;
                 _isConnecting = false; // Stop loading
               });

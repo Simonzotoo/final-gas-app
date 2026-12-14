@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'dart:async';
 import 'package:provider/provider.dart';
+import '../ai_prediction.dart';
+import 'ai_detection_card.dart';
 import '../theme_provider.dart';
 
 class HomeDashboard extends StatefulWidget {
@@ -9,6 +11,8 @@ class HomeDashboard extends StatefulWidget {
   final bool isConnected;
   final bool isConnecting;
   final String safetyStatus;
+  /// Latest on-device AI result; null when the detector has no model.
+  final AiPrediction? ai;
 
   const HomeDashboard({
     super.key,
@@ -16,6 +20,7 @@ class HomeDashboard extends StatefulWidget {
     required this.isConnected,
     required this.isConnecting,
     required this.safetyStatus,
+    this.ai,
   });
 
   @override
@@ -269,10 +274,14 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
               ),
             ),
             
-            const SizedBox(height: 32),
-            
-            
-            
+            const SizedBox(height: 16),
+
+            // AI Detection Card
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: AiDetectionCard(ai: widget.ai),
+            ),
+
             const SizedBox(height: 40),
           ],
         ),

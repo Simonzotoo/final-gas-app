@@ -58,8 +58,11 @@ const char* triggerName(uint8_t t) {
 #define SIM_RX 16
 #define SIM_TX 17
 
-/* ---------- Safety floor (unchanged from the thesis prototype) ---------- */
-const int G1_THRESHOLD = 150;
+/* ---------- Safety floor ----------
+ * The MQ-6 resting level drifts upward with age, so this limit has been
+ * raised by hand: 150 (Feb-May 2026), 200 (Jun-Sep), 300 (Oct onward).
+ * Re-check it against clean-air readings if false alarms start. */
+const int G1_THRESHOLD = 300;
 const int G2_THRESHOLD = 2750;
 
 /* ---------- Timing ---------- */

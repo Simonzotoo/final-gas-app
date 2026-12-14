@@ -5,9 +5,18 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import '../notification_service.dart';
+import 'emergency_call_sheet.dart';
+import 'simulated_banner.dart';
 
 class EmergencyAlert extends StatefulWidget {
-  const EmergencyAlert({super.key});
+  const EmergencyAlert({super.key, this.previewTrigger, this.previewLpgProb});
+
+  /// Debug preview only: show the AI detection card with these values, with no
+  /// alarm sound and no Firebase connection. Null in normal use.
+  final String? previewTrigger;
+  final double? previewLpgProb;
+
+  bool get isPreview => previewTrigger != null;
 
   /// True while an [EmergencyAlert] route is on the stack (prevents duplicate pushes).
   static bool isRouteActive = false;
@@ -36,7 +45,21 @@ class _EmergencyAlertState extends State<EmergencyAlert> {
   @override
   void initState() {
     super.initState();
+    if (widget.isPreview) {
+      _trigger = widget.previewTrigger;
+      _lpgProb = widget.previewLpgProb;
+      _audioPlayer = AudioPlayer();
+      unawaited(_audioPlayer.dispose());
+      _playerReleased = true;
+      return;
+    }
     EmergencyAlert.isRouteActive = true;
+    // The dashboard shows a red "GAS LEAK DETECTED" banner just before opening
+    // this screen. This screen already says it, and the banner would sit on top
+    // of the Call Emergency Services button, so clear it once we are visible.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ScaffoldMessenger.of(context).clearSnackBars();
+    });
     _audioPlayer = AudioPlayer();
     _playAlarmSound();
     _subscribeGasHistory();
@@ -118,7 +141,7 @@ class _EmergencyAlertState extends State<EmergencyAlert> {
 
   @override
   void dispose() {
-    EmergencyAlert.isRouteActive = false;
+    if (!widget.isPreview) EmergencyAlert.isRouteActive = false;
     _gasSub?.cancel();
     unawaited(_releasePlayer());
     super.dispose();
@@ -238,6 +261,7 @@ class _EmergencyAlertState extends State<EmergencyAlert> {
             padding: const EdgeInsets.all(24.0),
             child: Column(
               children: [
+                if (widget.isPreview) const SimulatedBanner(),
                 const SizedBox(height: 20),
                 Text(
                   _readingsSafe
@@ -338,7 +362,7 @@ class _EmergencyAlertState extends State<EmergencyAlert> {
                     width: double.infinity,
                     height: 60,
                     child: ElevatedButton(
-                      onPressed: () {},
+                      onPressed: () => showEmergencyCallSheet(context),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFF5F5DC),
                         foregroundColor: const Color(0xFFE53935),
