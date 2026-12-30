@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:async';
 import 'package:provider/provider.dart';
 import '../ai_prediction.dart';
+import '../reading_age.dart';
 import 'ai_detection_card.dart';
 import '../theme_provider.dart';
 
@@ -13,6 +14,8 @@ class HomeDashboard extends StatefulWidget {
   final String safetyStatus;
   /// Latest on-device AI result; null when the detector has no model.
   final AiPrediction? ai;
+  /// When the detector took the latest reading; null if unknown.
+  final DateTime? lastReadingAt;
 
   const HomeDashboard({
     super.key,
@@ -21,6 +24,7 @@ class HomeDashboard extends StatefulWidget {
     required this.isConnecting,
     required this.safetyStatus,
     this.ai,
+    this.lastReadingAt,
   });
 
   @override
@@ -69,6 +73,15 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
+    final readingAt = widget.lastReadingAt;
+    final stale = ReadingAge.isStale(readingAt);
+    final deviceLine = !widget.isConnected
+        ? 'Disconnected'
+        : readingAt == null
+            ? 'Connected'
+            : stale
+                ? 'Offline · last reading ${ReadingAge.describe(readingAt)}'
+                : 'Online · last reading ${ReadingAge.describe(readingAt)}';
 
     return Scaffold(
       backgroundColor: themeProvider.secondaryCardColor,
@@ -177,8 +190,8 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(
-                      Icons.wifi,
-                      color: themeProvider.accentColor,
+                      stale ? Icons.wifi_off : Icons.wifi,
+                      color: stale ? const Color(0xFFFF7043) : themeProvider.accentColor,
                       size: 36,
                     ),
                     const SizedBox(height: 16),
@@ -192,12 +205,25 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      widget.isConnected ? 'Connected' : 'Disconnected',
+                      deviceLine,
                       style: TextStyle(
-                        color: themeProvider.textSecondaryColor,
+                        color: stale ? const Color(0xFFFF7043) : themeProvider.textSecondaryColor,
                         fontSize: 15,
                       ),
                     ),
+                    if (stale) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'The detector has stopped sending readings. Values below '
+                        'are the last known state, not live. Check that it is '
+                        'powered on and connected to Wi-Fi.',
+                        style: TextStyle(
+                          color: themeProvider.textSecondaryColor,
+                          fontSize: 13,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     if (!widget.isConnected)
                       ElevatedButton(
@@ -263,7 +289,7 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      widget.safetyStatus,
+                      stale ? '${widget.safetyStatus} (last known)' : widget.safetyStatus,
                       style: TextStyle(
                         color: themeProvider.textSecondaryColor,
                         fontSize: 15,
@@ -274,15 +300,43 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
               ),
             ),
             
-            const SizedBox(height: 16),
+            // AI Detection Card: only once the detector runs a trained model.
+            if (widget.ai != null) ...[
+              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: AiDetectionCard(ai: widget.ai),
+              ),
+            ],
 
-            // AI Detection Card
+            const SizedBox(height: 24),
+
+            // Safety disclaimer
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: AiDetectionCard(ai: widget.ai),
+              padding: const EdgeInsets.symmetric(horizontal: 28),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline, size: 18, color: themeProvider.textSecondaryColor),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Prototype from a student project. Not a certified gas '
+                      'detector. Do not rely on this app alone for your safety: '
+                      'use a certified gas alarm, and if you smell gas, leave and '
+                      'call 112.',
+                      style: TextStyle(
+                        color: themeProvider.textSecondaryColor,
+                        fontSize: 12.5,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
 
-            const SizedBox(height: 40),
+            const SizedBox(height: 32),
           ],
         ),
       ),

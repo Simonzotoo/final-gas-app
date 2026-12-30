@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:firebase_database/firebase_database.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -41,37 +40,17 @@ class EmergencyStore {
   static const _kStationPhone = 'fire_station_phone';
   static const _kContactName = 'emergency_contact_name';
   static const _kContactPhone = 'emergency_contact_phone';
-  static const _firebasePath = 'DetectorLocation';
 
-  /// Saved detector location. Falls back to the copy in Firebase (so it
-  /// survives a reinstall) and caches it locally when found there.
+  /// Saved detector location, kept on this phone only. It is never sent to
+  /// the shared database: that would publish where the owner lives, and any
+  /// other user of the app could overwrite it.
   static Future<DetectorLocation?> loadLocation() async {
     final prefs = await SharedPreferences.getInstance();
     final lat = prefs.getDouble(_kLat);
     final lng = prefs.getDouble(_kLng);
-    if (lat != null && lng != null) {
-      final ms = prefs.getInt(_kSavedAt) ?? 0;
-      return DetectorLocation(lat, lng, DateTime.fromMillisecondsSinceEpoch(ms));
-    }
-    try {
-      final snap = await FirebaseDatabase.instance
-          .ref(_firebasePath)
-          .get()
-          .timeout(const Duration(seconds: 4));
-      final v = snap.value;
-      if (v is Map && v['lat'] is num && v['lng'] is num) {
-        final loc = DetectorLocation(
-          (v['lat'] as num).toDouble(),
-          (v['lng'] as num).toDouble(),
-          DateTime.fromMillisecondsSinceEpoch((v['savedAt'] as num?)?.toInt() ?? 0),
-        );
-        await _cacheLocation(prefs, loc);
-        return loc;
-      }
-    } catch (_) {
-      // Offline or no permission: the caller falls back to "near me".
-    }
-    return null;
+    if (lat == null || lng == null) return null;
+    final ms = prefs.getInt(_kSavedAt) ?? 0;
+    return DetectorLocation(lat, lng, DateTime.fromMillisecondsSinceEpoch(ms));
   }
 
   static Future<void> _cacheLocation(SharedPreferences prefs, DetectorLocation loc) async {
@@ -81,18 +60,8 @@ class EmergencyStore {
   }
 
   static Future<void> saveLocation(double lat, double lng) async {
-    final loc = DetectorLocation(lat, lng, DateTime.now());
     final prefs = await SharedPreferences.getInstance();
-    await _cacheLocation(prefs, loc);
-    try {
-      await FirebaseDatabase.instance.ref(_firebasePath).set({
-        'lat': lat,
-        'lng': lng,
-        'savedAt': loc.savedAt.millisecondsSinceEpoch,
-      }).timeout(const Duration(seconds: 6));
-    } catch (_) {
-      // Saved on this phone at least; Firebase copy is a convenience.
-    }
+    await _cacheLocation(prefs, DetectorLocation(lat, lng, DateTime.now()));
   }
 
   static Future<void> clearLocation() async {
@@ -100,9 +69,6 @@ class EmergencyStore {
     await prefs.remove(_kLat);
     await prefs.remove(_kLng);
     await prefs.remove(_kSavedAt);
-    try {
-      await FirebaseDatabase.instance.ref(_firebasePath).remove().timeout(const Duration(seconds: 6));
-    } catch (_) {}
   }
 
   static Future<SavedNumber?> loadStation() => _loadNumber(_kStationName, _kStationPhone);

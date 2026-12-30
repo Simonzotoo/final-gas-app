@@ -1,0 +1,22 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "GasHistory": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'REPLACE_WITH_DETECTOR_UID'",
+      "$reading": {
+        ".validate": "newData.hasChildren(['Gas1', 'Gas2', 'Status'])",
+        "Gas1": { ".validate": "newData.isNumber()" },
+        "Gas2": { ".validate": "newData.isNumber()" },
+        "Status": { ".validate": "newData.val() === 'SAFE' || newData.val() === 'LEAKAGE'" }
+      }
+    },
+
+    "TrainingData": {
+      ".read": "auth != null && auth.uid === 'REPLACE_WITH_DETECTOR_UID'",
+      ".write": "auth != null && auth.uid === 'REPLACE_WITH_DETECTOR_UID'"
+    }
+  }
+}

@@ -25,7 +25,8 @@ void main() {
     });
   });
 
-  Future<void> pumpDashboard(WidgetTester tester, AiPrediction? ai) async {
+  Future<void> pumpDashboard(WidgetTester tester, AiPrediction? ai,
+      {String scrollTo = 'AI Detection', DateTime? lastReadingAt}) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(750, 1334);
     tester.view.devicePixelRatio = 2;
@@ -33,17 +34,26 @@ void main() {
     await tester.pumpWidget(ChangeNotifierProvider(
       create: (_) => ThemeProvider(),
       child: MaterialApp(
-        home: HomeDashboard(lpgLevel: 12, isConnected: true, isConnecting: false, safetyStatus: 'SAFE', ai: ai),
+        home: HomeDashboard(lpgLevel: 12, isConnected: true, isConnecting: false, safetyStatus: 'SAFE', ai: ai, lastReadingAt: lastReadingAt),
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('AI Detection'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.textContaining(scrollTo), 200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
   }
 
-  testWidgets('dashboard says the model is not active', (tester) async {
-    await pumpDashboard(tester, null);
-    expect(find.textContaining('AI model not active'), findsOneWidget);
+  testWidgets('dashboard hides the AI card when no model runs', (tester) async {
+    await pumpDashboard(tester, null, scrollTo: 'Not a certified gas detector');
+    expect(find.text('AI Detection'), findsNothing);
+    expect(find.textContaining('Not a certified gas detector'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dashboard flags an offline detector', (tester) async {
+    await pumpDashboard(tester, null,
+        scrollTo: 'Offline', lastReadingAt: DateTime.now().subtract(const Duration(minutes: 16)));
+    expect(find.text('Offline · last reading 16 min ago'), findsOneWidget);
+    expect(find.text('SAFE (last known)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

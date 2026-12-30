@@ -4,6 +4,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import '../ai_prediction.dart';
 import '../notification_service.dart';
+import '../reading_age.dart';
 import 'AlertScreen.dart';
 import 'pagesExt.dart';
 
@@ -21,7 +22,11 @@ class _MainScreenState extends State<MainScreen> {
   bool _isConnecting = false;
   String _safetyStatus = 'All Safe';
   AiPrediction? _ai;
+  /// When the detector took the latest reading; null if the record has no time.
+  DateTime? _lastReadingAt;
   StreamSubscription<DatabaseEvent>? _gasLevelSubscription;
+  /// Re-renders "x min ago" and flips to offline when readings stop arriving.
+  Timer? _ageTimer;
   double _previousLpgLevel = 75.0;
   String _previousSafetyStatus = 'All Safe';
 
@@ -30,6 +35,9 @@ class _MainScreenState extends State<MainScreen> {
     super.initState();
     // Start Firebase connection automatically
     _connectToDevice();
+    _ageTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && _lastReadingAt != null) setState(() {});
+    });
   }
 
   List<Widget> get _pages => [
@@ -39,6 +47,7 @@ class _MainScreenState extends State<MainScreen> {
       isConnecting: _isConnecting,
       safetyStatus: _safetyStatus,
       ai: _ai,
+      lastReadingAt: _lastReadingAt,
     ),
     const ActivityLog(),
     const SettingsAlerts(),
@@ -47,6 +56,7 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void dispose() {
     _gasLevelSubscription?.cancel();
+    _ageTimer?.cancel();
     super.dispose();
   }
 
@@ -107,6 +117,7 @@ class _MainScreenState extends State<MainScreen> {
                 _lpgLevel = percentage;
                 _safetyStatus = safetyStatus;
                 _ai = AiPrediction.fromRecord(latestEntry);
+                _lastReadingAt = ReadingAge.parse(latestEntry['DateTime']);
                 _isConnected = true;
                 _isConnecting = false; // Stop loading
               });
@@ -166,6 +177,9 @@ class _MainScreenState extends State<MainScreen> {
 
     if (!isDangerous || wasDangerous || !mounted) return;
     if (EmergencyAlert.isRouteActive) return;
+    // An old leak reading (detector off since) stays visible on the
+    // dashboard as "last known", but doesn't pop up the alarm.
+    if (ReadingAge.tooOldToAlert(_lastReadingAt)) return;
 
     NotificationService().showGasLeakAlert(
       title: '🚨 GAS LEAK ALERT!',

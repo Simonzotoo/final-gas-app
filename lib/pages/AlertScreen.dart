@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../notification_service.dart';
 import 'emergency_call_sheet.dart';
 import 'simulated_banner.dart';
+import '../reading_age.dart';
 
 class EmergencyAlert extends StatefulWidget {
   const EmergencyAlert({super.key, this.previewTrigger, this.previewLpgProb});
@@ -41,6 +42,8 @@ class _EmergencyAlertState extends State<EmergencyAlert> {
   String? _trigger;
   /// On-device model's LPG likelihood, 0..1. Null when no model is running.
   double? _lpgProb;
+  /// When the detector took the latest reading; null if unknown.
+  DateTime? _readingAt;
 
   @override
   void initState() {
@@ -90,10 +93,12 @@ class _EmergencyAlertState extends State<EmergencyAlert> {
         final trigger = latest['Trigger']?.toString().toUpperCase();
         final prob = latest['LpgProb'];
         final lpgProb = prob is num ? prob.toDouble().clamp(0.0, 1.0) : null;
-        if (trigger != _trigger || lpgProb != _lpgProb) {
+        final readingAt = ReadingAge.parse(latest['DateTime']);
+        if (trigger != _trigger || lpgProb != _lpgProb || readingAt != _readingAt) {
           setState(() {
             _trigger = trigger;
             _lpgProb = lpgProb;
+            _readingAt = readingAt;
           });
         }
 
@@ -288,6 +293,23 @@ class _EmergencyAlertState extends State<EmergencyAlert> {
                     fontSize: 16,
                   ),
                 ),
+                if (!widget.isPreview && ReadingAge.isStale(_readingAt)) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF4E342E),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'This reading is from ${ReadingAge.describe(_readingAt!)}. '
+                      'The detector has stopped sending updates, so the leak may '
+                      'still be there. Treat it as real until you have checked safely.',
+                      style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.35),
+                    ),
+                  ),
+                ],
                 if (!_readingsSafe) ..._buildDetectionCard(),
                 const SizedBox(height: 30),
                 Container(

@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'firebase_options.dart';
 import 'notification_service.dart';
+import 'reading_age.dart';
 
 /// iOS background fetch entry (15–30s max). Real-time monitoring is not
 /// possible on iOS like Android; this performs a single snapshot check.
@@ -31,7 +32,8 @@ Future<bool> onIosBackgroundGasCheck(ServiceInstance service) async {
         if (gas2 is num) {
           final pct = (gas2.toDouble() / 2750.0).clamp(0.0, 1.0) * 100.0;
           final u = statusField.toUpperCase();
-          final dangerous = pct >= 100.0 || u == 'LEAKAGE';
+          final dangerous = (pct >= 100.0 || u == 'LEAKAGE') &&
+              !ReadingAge.tooOldToAlert(ReadingAge.parse(latest['DateTime']));
           final notEmergency = pct < 100.0 && u != 'LEAKAGE';
           if (notEmergency) {
             await NotificationService().resetGasAlertSoundCooldown();
@@ -144,7 +146,8 @@ class BackgroundGasMonitor {
                 }
 
                 final isDangerous = percentage >= 100.0 || u == 'LEAKAGE';
-                if (isDangerous) {
+                final tooOld = ReadingAge.tooOldToAlert(ReadingAge.parse(latestEntry['DateTime']));
+                if (isDangerous && !tooOld) {
                   if (!_wasDangerous) {
                     await _triggerBackgroundAlert(percentage, safetyStatus);
                     _wasDangerous = true;
