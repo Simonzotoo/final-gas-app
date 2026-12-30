@@ -43,9 +43,9 @@ void main() {
   }
 
   testWidgets('dashboard hides the AI card when no model runs', (tester) async {
-    await pumpDashboard(tester, null, scrollTo: 'Not a certified gas detector');
+    await pumpDashboard(tester, null, scrollTo: 'does not replace, a certified gas');
     expect(find.text('AI Detection'), findsNothing);
-    expect(find.textContaining('Not a certified gas detector'), findsOneWidget);
+    expect(find.textContaining('does not replace, a certified gas'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

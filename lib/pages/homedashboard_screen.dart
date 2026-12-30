@@ -321,10 +321,8 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Prototype from a student project. Not a certified gas '
-                      'detector. Do not rely on this app alone for your safety: '
-                      'use a certified gas alarm, and if you smell gas, leave and '
-                      'call 112.',
+                      'Gas Eye adds to, but does not replace, a certified gas '
+                      'alarm. If you smell gas, leave the building and call 112.',
                       style: TextStyle(
                         color: themeProvider.textSecondaryColor,
                         fontSize: 12.5,
